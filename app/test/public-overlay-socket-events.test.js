@@ -42,7 +42,7 @@ const overlaySources = [
   'plugins/schnorrbecher/overlay/coincup.js',
   'plugins/spotlight/overlays/single-overlay.js',
   'plugins/spotlight/overlays/multihud.js',
-  'plugins/streamalchemy/streammonsters-overlay.html',
+  'plugins/stream-monsters/streammonsters-overlay.html',
   'plugins/stt-ticker/overlay/ticker.html',
   'plugins/talking-heads/assets/overlay.js',
   'plugins/toptier/assets/overlay.js',
@@ -112,7 +112,7 @@ describe('public overlay Socket.IO source contract', () => {
   });
 
   test('every Stream Monsters event from its data-driven listener map is explicitly registered', () => {
-    const relativePath = 'plugins/streamalchemy/streammonsters-overlay.html';
+    const relativePath = 'plugins/stream-monsters/streammonsters-overlay.html';
     const source = fs.readFileSync(path.join(appRoot, relativePath), 'utf8');
     const eventNames = new Set(
       [...source.matchAll(/['"](streammonsters:[A-Za-z0-9:_-]+)['"]\s*:/g)]

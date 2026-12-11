@@ -69,6 +69,21 @@ def is_retired_chatango_asset(relative_path: str) -> bool:
     return any(re.search(r"(?:^|[-_.])chatango(?:$|[-_.])", part, re.IGNORECASE) for part in parts[1:])
 
 
+# Internal planning, coordination, QA, and release notes are not user documentation.
+# They are published neither directly nor through their language mirrors.
+INTERNAL_DOC_DIRS = {"coordination", "plans", "qa", "releases", "superpowers"}
+DOC_LANGUAGE_DIRS = {"de", "en", "es", "fr"}
+
+
+def is_internal_doc(relative_path: Path) -> bool:
+    parts = relative_path.parts
+    if not parts:
+        return False
+    if parts[0] in INTERNAL_DOC_DIRS:
+        return True
+    return len(parts) > 1 and parts[0] in DOC_LANGUAGE_DIRS and parts[1] in INTERNAL_DOC_DIRS
+
+
 def copy_file(source: Path, destination: Path) -> bool:
     if not source.exists():
         return False
@@ -192,7 +207,7 @@ def copy_tree(source: Path, destination: Path, closed_beta: set[str]) -> int:
             continue
         if source == REPO_ROOT / "streammonsters" and relative_path.as_posix() != "index.html":
             continue
-        if source == REPO_ROOT / "docs" and relative_path.parts[0] == "coordination":
+        if source == REPO_ROOT / "docs" and is_internal_doc(relative_path):
             continue
         target = destination / relative_path
         target.parent.mkdir(parents=True, exist_ok=True)

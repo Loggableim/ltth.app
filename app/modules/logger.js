@@ -42,40 +42,56 @@ const fileFormat = winston.format.combine(
   winston.format.json()
 );
 
+// Jest workers re-evaluate this module for every isolated module registry, so
+// file streams and timers stay closed there. Runtime behaviour is unchanged.
+const isTestRuntime = process.env.NODE_ENV === 'test' || Boolean(process.env.JEST_WORKER_ID);
+
 // Daily rotate file transport for all logs
-const dailyRotateFileTransport = new DailyRotateFile({
-  filename: path.join(logsDir, 'app-%DATE%.log'),
-  datePattern: 'YYYY-MM-DD',
-  maxSize: '20m',
-  maxFiles: '14d',
-  format: fileFormat,
-  level: 'info'
-});
+function createDailyRotateFileTransport() {
+  return new DailyRotateFile({
+    filename: path.join(logsDir, 'app-%DATE%.log'),
+    datePattern: 'YYYY-MM-DD',
+    maxSize: '20m',
+    maxFiles: '14d',
+    format: fileFormat,
+    level: 'info'
+  });
+}
 
 // Daily rotate file transport for errors only
-const errorRotateFileTransport = new DailyRotateFile({
-  filename: path.join(logsDir, 'error-%DATE%.log'),
-  datePattern: 'YYYY-MM-DD',
-  maxSize: '20m',
-  maxFiles: '30d',
-  format: fileFormat,
-  level: 'error'
-});
+function createErrorRotateFileTransport() {
+  return new DailyRotateFile({
+    filename: path.join(logsDir, 'error-%DATE%.log'),
+    datePattern: 'YYYY-MM-DD',
+    maxSize: '20m',
+    maxFiles: '30d',
+    format: fileFormat,
+    level: 'error'
+  });
+}
 
 // Prevent process crash from EPIPE on standard streams (e.g. when GUI launcher closes pipe)
-if (process.stdout && typeof process.stdout.on === 'function') {
-  process.stdout.on('error', (err) => {
-    if (err && err.code === 'EPIPE') return;
-  });
-}
-if (process.stderr && typeof process.stderr.on === 'function') {
-  process.stderr.on('error', (err) => {
-    if (err && err.code === 'EPIPE') return;
-  });
+const STDIO_EPIPE_GUARD = Symbol.for('ltth.stdioEpipeGuardInstalled');
+
+function handleStdioError(err) {
+  if (err && err.code === 'EPIPE') return;
 }
 
+function installStdioEpipeGuard() {
+  if (process[STDIO_EPIPE_GUARD]) return;
+  if (process.stdout && typeof process.stdout.on === 'function') {
+    process.stdout.on('error', handleStdioError);
+  }
+  if (process.stderr && typeof process.stderr.on === 'function') {
+    process.stderr.on('error', handleStdioError);
+  }
+  process[STDIO_EPIPE_GUARD] = true;
+}
+
+installStdioEpipeGuard();
+
 // Create the logger
-const logger = winston.createLogger({
+const loggerOptions = {
   level: process.env.LOG_LEVEL || 'info',
   format: fileFormat,
   exitOnError: false,
@@ -84,24 +100,27 @@ const logger = winston.createLogger({
     new winston.transports.Console({
       format: consoleFormat,
       level: 'debug'
-    }),
-    // File transports
-    dailyRotateFileTransport,
-    errorRotateFileTransport
-  ],
-  exceptionHandlers: [
+    })
+  ]
+};
+
+if (!isTestRuntime) {
+  loggerOptions.transports.push(createDailyRotateFileTransport(), createErrorRotateFileTransport());
+  loggerOptions.exceptionHandlers = [
     new winston.transports.File({
       filename: path.join(logsDir, 'exceptions.log'),
       format: fileFormat
     })
-  ],
-  rejectionHandlers: [
+  ];
+  loggerOptions.rejectionHandlers = [
     new winston.transports.File({
       filename: path.join(logsDir, 'rejections.log'),
       format: fileFormat
     })
-  ]
-});
+  ];
+}
+
+const logger = winston.createLogger(loggerOptions);
 
 // Add custom methods for common scenarios
 logger.tiktok = (message, meta = {}) => {

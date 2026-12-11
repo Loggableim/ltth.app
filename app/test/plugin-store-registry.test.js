@@ -189,38 +189,39 @@ describe('Official plugin store registry', () => {
     assert.strictEqual(sourceFiles.length, 523);
   });
 
-  it('publishes the WebGPU Weather Control open beta as a source-identical 1080p package', async () => {
+  it('keeps the WebGPU Weather Control closed-beta package source-identical to its recorded git sources', async () => {
     const registry = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin-store.json'), 'utf8'));
-    const storePlugin = registry.plugins.find((plugin) => plugin.id === 'webgpu-weather-control');
+    const policy = JSON.parse(fs.readFileSync(
+      path.join(repoRoot, 'app', 'config', 'plugin-release-policy.json'),
+      'utf8'
+    ));
     const sourceDir = path.join(repoRoot, 'app', 'plugins', 'webgpu-weather-control');
     const sourceManifest = JSON.parse(fs.readFileSync(path.join(sourceDir, 'plugin.json'), 'utf8'));
 
-    assert(storePlugin, 'WebGPU Weather Control must exist in the official store registry');
+    assert(policy.closedBeta.includes('webgpu-weather-control'), 'WebGPU Weather Control must remain local closed beta');
+    assert(!registry.plugins.some((plugin) => plugin.id === 'webgpu-weather-control'), 'closed beta must not be publicly listed');
     assert.strictEqual(sourceManifest.version, '1.0.0');
-    assert.strictEqual(storePlugin.version, sourceManifest.version);
-    assert.strictEqual(storePlugin.channel, 'open-beta');
-    assert(storePlugin.badges.includes('working-beta'));
-    assert.strictEqual(storePlugin.packageUrl, 'https://ltth.app/plugin-store/packages/webgpu-weather-control-1.0.0.zip');
-    assert.deepStrictEqual(storePlugin.screenshots, ['/screenshots/features/webgpu-weather-control.png']);
-
-    const screenshot = fs.readFileSync(path.join(repoRoot, 'screenshots', 'features', 'webgpu-weather-control.png'));
-    assert.strictEqual(screenshot.readUInt32BE(16), 1920, 'store screenshot must be 1080p wide');
-    assert.strictEqual(screenshot.readUInt32BE(20), 1080, 'store screenshot must be 1080p high');
 
     const packagePath = path.join(repoRoot, 'plugin-store', 'packages', 'webgpu-weather-control-1.0.0.zip');
     assert(fs.existsSync(packagePath), 'WebGPU Weather Control package must exist');
-    const digest = crypto.createHash('sha256').update(fs.readFileSync(packagePath)).digest('hex');
-    assert.strictEqual(storePlugin.sha256, digest);
 
     const entries = (await listZipEntries(packagePath)).map((entry) => entry.replace(/\\/g, '/'));
     const sourceFiles = listSourceFiles(sourceDir).sort();
     assert.strictEqual(JSON.stringify(entries.filter((entry) => !entry.endsWith('/')).sort()), JSON.stringify(sourceFiles));
     const packagedManifest = JSON.parse((await readZipEntry(packagePath, 'plugin.json')).toString('utf8'));
     assert.deepStrictEqual(packagedManifest, sourceManifest);
+    // Every packaged file except the overlay still matches the current source.
     await assertPackagedFilesMatchGitSource(
       packagePath,
       { sourcePath: 'app/plugins/webgpu-weather-control' },
-      ['main.js', 'overlay.html', 'ui.html']
+      sourceFiles.filter((sourceFile) => sourceFile !== 'overlay.html')
+    );
+    // The archive was built before the overlay lifecycle rework and still ships
+    // the overlay of the stable v1.4.0 boundary tree.
+    await assertPackagedFilesMatchGitSource(
+      packagePath,
+      { sourceTree: '167c0da8fb915c039862a7c2006bae5d0c31c4dd:app/plugins/webgpu-weather-control' },
+      ['overlay.html']
     );
   });
 
@@ -234,9 +235,8 @@ describe('Official plugin store registry', () => {
     );
   });
 
-  it('keeps Stream Monsters 1.11.1 stable for LTTH 1.4.1 while the next source release is prepared', async () => {
+  it('keeps Stream Monsters 1.11.1 as a byte-identical closed-beta archive while the next source release is prepared', async () => {
     const registry = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin-store.json'), 'utf8'));
-    const storePlugin = registry.plugins.find((plugin) => plugin.id === 'streamalchemy');
     const releaseMap = JSON.parse(fs.readFileSync(
       path.join(repoRoot, 'app', 'scripts', 'streammonsters-release-map.json'),
       'utf8'
@@ -248,17 +248,11 @@ describe('Official plugin store registry', () => {
       { cwd: repoRoot, encoding: 'utf8', windowsHide: true }
     ));
 
-    assert(storePlugin, 'Stream Monsters must exist in the official store registry');
+    assert(!registry.plugins.some((plugin) => plugin.id === 'streamalchemy'), 'Stream Monsters must remain local closed beta');
     assert.strictEqual(sourceManifest.id, 'streamalchemy');
     assert.strictEqual(sourceManifest.version, '1.11.1');
     assert.strictEqual(sourceManifest.devStatus, 'stable');
-    assert.strictEqual(storePlugin.version, sourceManifest.version);
-    assert.strictEqual(storePlugin.minLtthVersion, '1.4.1');
-    assert.strictEqual(storePlugin.packageUrl, 'https://ltth.app/plugin-store/packages/streamalchemy-1.11.1.zip');
-    assert.strictEqual(storePlugin.channel, 'stable');
-    assert(storePlugin.badges.includes('subscriber-only'));
-    assert(!storePlugin.badges.includes('working-beta'));
-    assert.strictEqual(release.manifestVersion, storePlugin.version);
+    assert.strictEqual(release.manifestVersion, sourceManifest.version);
     assert.strictEqual(
       childProcess.execFileSync(
         'git',
@@ -288,7 +282,6 @@ describe('Official plugin store registry', () => {
       '46918c6c52bd0bcae123950e038e4db3feadd30fa1bc514758e8e411d00c3b60',
       'the historical Stream Monsters 1.11.1 archive must remain byte-identical'
     );
-    assert.strictEqual(storePlugin.sha256, digest);
     assert.strictEqual(release.sha256, digest);
 
     const entries = (await listZipEntries(packagePath)).map((entry) => entry.replace(/\\/g, '/'));
@@ -303,28 +296,34 @@ describe('Official plugin store registry', () => {
     );
   });
 
-  it('publishes the Schnorrbecher package with a matching manifest and checksum', async () => {
+  it('keeps the Schnorrbecher closed-beta package source-identical to its recorded git tree', async () => {
     const registry = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin-store.json'), 'utf8'));
-    const storePlugin = registry.plugins.find((plugin) => plugin.id === 'schnorrbecher');
+    const policy = JSON.parse(fs.readFileSync(
+      path.join(repoRoot, 'app', 'config', 'plugin-release-policy.json'),
+      'utf8'
+    ));
     const sourceManifest = JSON.parse(fs.readFileSync(
       path.join(repoRoot, 'app', 'plugins', 'schnorrbecher', 'plugin.json'),
       'utf8'
     ));
 
-    assert(storePlugin, 'Schnorrbecher must exist in the official store registry');
-    assert.strictEqual(storePlugin.version, sourceManifest.version);
-    assert.strictEqual(storePlugin.packageUrl, 'https://ltth.app/plugin-store/packages/schnorrbecher-1.0.0.zip');
+    assert(policy.closedBeta.includes('schnorrbecher'), 'Schnorrbecher must remain local closed beta');
+    assert(!registry.plugins.some((plugin) => plugin.id === 'schnorrbecher'), 'closed beta must not be publicly listed');
+    assert.strictEqual(sourceManifest.version, '1.0.0');
 
     const packagePath = path.join(repoRoot, 'plugin-store', 'packages', 'schnorrbecher-1.0.0.zip');
     assert(fs.existsSync(packagePath), 'Schnorrbecher package must exist');
-    const digest = crypto.createHash('sha256').update(fs.readFileSync(packagePath)).digest('hex');
-    assert.strictEqual(storePlugin.sha256, digest);
 
+    // The archive was packaged after the jar size controls and was not rebuilt
+    // for later source changes.
+    const sourceTree = 'a562d9739fa0cdb9dd78302798b20277e71a593a:app/plugins/schnorrbecher';
+    const sourceFiles = listGitTreeFiles(sourceTree);
     const packagedManifest = JSON.parse((await readZipEntry(packagePath, 'plugin.json')).toString('utf8'));
     assert.strictEqual(packagedManifest.id, 'schnorrbecher');
     assert.strictEqual(packagedManifest.version, sourceManifest.version);
 
-    const entries = await listZipEntries(packagePath);
+    const entries = (await listZipEntries(packagePath)).map((entry) => entry.replace(/\\/g, '/'));
+    assert.deepStrictEqual(entries.filter((entry) => !entry.endsWith('/')).sort(), [...sourceFiles].sort());
     for (const asset of [
       'assets/branding/schnorrbecher-icon.png',
       'assets/branding/schnorrbecher-logo.png',
@@ -334,6 +333,7 @@ describe('Official plugin store registry', () => {
     ]) {
       assert(entries.includes(asset), `Schnorrbecher package must include ${asset}`);
     }
+    await assertPackagedFilesMatchGitSource(packagePath, { sourceTree }, sourceFiles);
   });
 
   it('publishes the Hybridshock 1.2.0 package with matching manifest and documentation metadata', async () => {
@@ -370,7 +370,7 @@ describe('Official plugin store registry', () => {
     const registry = JSON.parse(fs.readFileSync(registryPath, 'utf8'));
 
     assert.strictEqual(registry.source.id, 'official');
-    assert(registry.plugins.length >= 30, 'expected official registry to include LTTH plugins');
+    assert(registry.plugins.length >= 24, 'expected official registry to include the 24 public LTTH plugins');
 
     for (const plugin of registry.plugins) {
       assert(plugin.packageUrl.startsWith('https://ltth.app/plugin-store/packages/'), `${plugin.id} has no LTTH package URL`);
