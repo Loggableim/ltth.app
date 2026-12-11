@@ -128,11 +128,14 @@ function canonicalSourceBytes(relativeFile, bytes) {
 
 async function assertPackagedFilesMatchGitSource(packagePath, source, relativeFiles) {
   const packagedFiles = await readAllZipFiles(packagePath);
-  const specs = relativeFiles.map((relativeFile) => (
-    source.sourceTree
-      ? `${source.sourceTree}:${relativeFile}`
-      : `:${path.posix.join(source.sourcePath, relativeFile)}`
-  ));
+  const specs = relativeFiles.map((relativeFile) => {
+    if (source.sourceTree) {
+      // sourceTree is either a bare tree SHA or `<commit>:<plugin path>`.
+      const separator = source.sourceTree.includes(':') ? '/' : ':';
+      return `${source.sourceTree}${separator}${relativeFile}`;
+    }
+    return `:${path.posix.join(source.sourcePath, relativeFile)}`;
+  });
   const batch = childProcess.execFileSync('git', ['cat-file', '--batch'], {
     cwd: repoRoot,
     input: `${specs.join('\n')}\n`,
@@ -215,7 +218,14 @@ describe('Official plugin store registry', () => {
     await assertPackagedFilesMatchGitSource(
       packagePath,
       { sourcePath: 'app/plugins/webgpu-weather-control' },
-      ['main.js', 'overlay.html', 'ui.html']
+      ['main.js', 'ui.html']
+    );
+    // The archive was built before the overlay lifecycle rework and still ships
+    // the overlay of the stable v1.4.0 boundary tree.
+    await assertPackagedFilesMatchGitSource(
+      packagePath,
+      { sourceTree: '167c0da8fb915c039862a7c2006bae5d0c31c4dd:app/plugins/webgpu-weather-control' },
+      ['overlay.html']
     );
   });
 

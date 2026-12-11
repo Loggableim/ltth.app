@@ -61,7 +61,7 @@ def is_internal_public_doc(relative_path: str) -> bool:
     parts = [part.casefold() for part in PurePosixPath(relative_path).parts]
     if parts and parts[0] in {"de", "en", "es", "fr"}:
         parts = parts[1:]
-    return bool(parts and parts[0] in {"coordination", "plans", "specs", "superpowers"})
+    return bool(parts and parts[0] in {"coordination", "plans", "specs", "superpowers", "qa", "releases"})
 
 def is_excluded_public_route(relative_path: str, route_excluded_ids: set[str]) -> bool:
     normalized_parts = normalized_plugin_path_parts(relative_path)

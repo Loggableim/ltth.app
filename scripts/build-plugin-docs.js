@@ -274,4 +274,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { writeFileAtomically };
+module.exports = { buildLocales, guideLocaleBundle, renderGuideDocument, writeFileAtomically };

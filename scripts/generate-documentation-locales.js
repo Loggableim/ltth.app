@@ -6,6 +6,9 @@ const path = require('path');
 
 const languages = ['en', 'de', 'es', 'fr'];
 const roots = ['app/wiki', 'docs', 'infos'];
+// Internal planning, coordination, QA, and release notes are not user documentation
+// and are mirrored by neither this script nor the translation contract check.
+const internalDocsDirectories = new Set(['plans', 'superpowers', 'coordination', 'qa', 'releases']);
 const headings = {
   en: ['english'], de: ['deutsch'], es: ['español', 'espanol'], fr: ['français', 'francais']
 };

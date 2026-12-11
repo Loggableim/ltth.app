@@ -64,6 +64,8 @@ function bootOverlay(getMetrics) {
     }, 16),
     setTimeout
   };
+  // The overlay script addresses the browser global directly (window.*).
+  context.window = context;
 
   vm.runInNewContext(getOverlayScript(), context, { filename: overlayPath });
   return { engine, socket, socketHandlers };

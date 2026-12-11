@@ -1,28 +1,39 @@
-const childProcess = require('child_process');
-const fs = require('fs');
 const path = require('path');
 
 const { LOCALES, buildGuides } = require('../../scripts/plugin-tutorial-source');
+const {
+  buildLocales,
+  guideLocaleBundle,
+  renderGuideDocument
+} = require('../../scripts/build-plugin-docs');
 
 describe('plugin guide definition rendering', () => {
   const repoRoot = path.join(__dirname, '..', '..');
 
-  beforeAll(() => {
-    childProcess.execFileSync(process.execPath, [path.join(repoRoot, 'scripts', 'build-plugin-docs.js')], {
-      cwd: repoRoot,
-      stdio: 'pipe'
-    });
-  });
+  // The test renders in memory. Running the build script itself would rewrite
+  // the tracked pages, locale bundles, and sitemap of the real repository.
+  function renderAll() {
+    const guides = buildGuides(repoRoot);
+    const values = buildLocales(guides);
+    const byId = new Map(guides.map((guide) => [guide.id, guide]));
+    return {
+      guides,
+      pages: new Map(guides.map((guide) => [guide.id, renderGuideDocument(guide, values, byId)])),
+      bundles: Object.fromEntries(LOCALES.map((locale) => [locale, guideLocaleBundle(values[locale])]))
+    };
+  }
 
   test('renders each GuideDefinition section and its localized bundle entries', () => {
-    for (const guide of buildGuides(repoRoot)) {
-      const page = fs.readFileSync(path.join(repoRoot, 'docs', 'plugins', `${guide.id}.html`), 'utf8');
+    const { guides, pages, bundles } = renderAll();
+
+    for (const guide of guides) {
+      const page = pages.get(guide.id);
       for (const section of ['purpose', 'activation', 'workflows', 'settings', 'integrations', 'controls', 'troubleshooting']) {
         expect(page).toContain(`data-guide-section="${section}"`);
       }
 
       for (const locale of LOCALES) {
-        const values = JSON.parse(fs.readFileSync(path.join(repoRoot, 'locales', 'guides', `${locale}.json`), 'utf8'));
+        const values = bundles[locale];
         expect(Object.values(values).some((value) => typeof value === 'string' && value.includes('${'))).toBe(false);
         expect(values[`docs.plugin.${guide.id}.purpose`]).toEqual(expect.any(String));
         expect(values[`docs.plugin.${guide.id}.activation.navigation`]).toEqual(expect.any(String));
@@ -54,10 +65,10 @@ describe('plugin guide definition rendering', () => {
       fr: 'Référence des contrôles du flux'
     };
 
+    const { bundles } = renderAll();
     for (const locale of LOCALES) {
-      const values = JSON.parse(fs.readFileSync(path.join(repoRoot, 'locales', 'guides', `${locale}.json`), 'utf8'));
-      expect(values[mappingKey]).toBe(expectedByLocale[locale]);
-      expect(values[mappingKey]).not.toBe('guide-settings');
+      expect(bundles[locale][mappingKey]).toBe(expectedByLocale[locale]);
+      expect(bundles[locale][mappingKey]).not.toBe('guide-settings');
     }
   });
 });

@@ -28,7 +28,7 @@ jobs:
   test:
     name: Node ${{ matrix.node-version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
 
     strategy:
       fail-fast: false
@@ -54,10 +54,13 @@ jobs:
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
+      - name: Install Python Pillow for asset tests
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-pil python-is-python3
+
       - name: Run tests
         working-directory: ./app
-        timeout-minutes: 75
-        run: npm test -- --runInBand --forceExit
+        timeout-minutes: 45
+        run: npm test -- --maxWorkers=2 --workerIdleMemoryLimit=512MB --forceExit
 
       - name: Validate four-language translation contract
         working-directory: ./app
