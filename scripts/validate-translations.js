@@ -185,9 +185,17 @@ function listMarkdown(directory, baseDirectory = directory) {
 }
 
 for (const root of ['app/wiki', 'docs', 'infos']) {
+  // Internal engineering notes stay German-only and are intentionally not
+  // mirrored into the four public locales.
+  const internalNotes = new Set([
+    'WEBSITE_ZIELBILD.md',
+    'MUSIC_BOT_VALIDATION.md',
+    'STT_QUALITY.md'
+  ]);
   const source = listMarkdown(path.join(repoRoot, root)).filter(file => {
     if (/^(en|de|es|fr)\//.test(file)) return false;
-    if (root === 'docs' && /^(?:plans|superpowers)\//.test(file)) return false;
+    if (internalNotes.has(file)) return false;
+    if (root === 'docs' && /^(?:plans|superpowers|coordination|qa|releases)\//.test(file)) return false;
     return true;
   });
   const docsSummary = { label: `docs:${root}`, files: source.length };

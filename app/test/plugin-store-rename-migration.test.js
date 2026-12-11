@@ -13,6 +13,9 @@ const HISTORICAL_PACKAGE = path.resolve(
   __dirname, '..', '..', 'plugin-store', 'packages', 'streamalchemy-1.11.1.zip'
 );
 
+// Extracting the historical 89.9 MB archive needs more than the default timeout.
+jest.setTimeout(60_000);
+
 function writePlugin(pluginsDir, directoryName, manifestId, version) {
   const pluginDir = path.join(pluginsDir, directoryName);
   fs.mkdirSync(pluginDir, { recursive: true });

@@ -492,7 +492,7 @@ describe('Advanced Timer Plugin', () => {
             db.db.close();
         });
 
-        test('migration runs after tables are created when old db exists', () => {
+        test('does not silently migrate an old plugin-directory database (explicit legacy import required)', () => {
             // Create a fake old database with data
             const oldDir = path.join(tmpDir, 'old-plugin', 'data');
             fs.mkdirSync(oldDir, { recursive: true });
@@ -532,10 +532,11 @@ describe('Advanced Timer Plugin', () => {
             const db = new TimerDatabase(mockApi);
             db.initialize();
 
-            const timers = db.getAllTimers();
-            expect(timers).toHaveLength(1);
-            expect(timers[0].id).toBe('migrated-timer');
-            expect(timers[0].name).toBe('Migrated Timer');
+            // WHY THIS MATTERS: Legacy data must only enter a profile through the
+            // confirmed legacy-data import. A silent copy on startup would move
+            // timers into whichever profile happens to start first.
+            expect(db.getAllTimers()).toHaveLength(0);
+            expect(fs.existsSync(oldDbPath)).toBe(true);
 
             db.db.close();
         });

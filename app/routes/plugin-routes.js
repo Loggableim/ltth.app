@@ -5,6 +5,7 @@ const multer = require('multer');
 const { getRootLogsDir } = require('../modules/log-paths');
 const { extract } = require('zip-lib');
 const { PluginStore } = require('../modules/plugin-store');
+const { isRetiredPluginId } = require('../modules/plugin-retirement');
 const {
     buildStoreAccountResponse,
     buildStoreAuthConfig,
@@ -50,6 +51,31 @@ function getRequestCookie(req, cookieName) {
 function setupPluginRoutes(app, pluginLoader, apiLimiter, uploadLimiter, logger, io = null, pluginLimiter = null, options = {}) {
     // Use pluginLimiter if provided, otherwise fall back to apiLimiter
     const limiter = pluginLimiter || apiLimiter;
+    // Retired plugins are rejected at the routing boundary so stale identifiers
+    // never reach the loader, the store or the preserved profile state.
+    app.use('/api/plugins/:id', (req, res, next) => {
+        const pluginId = req.params.id;
+        if (!isRetiredPluginId(pluginId)) return next();
+        const normalizedId = String(pluginId || '').toLowerCase();
+        const mutating = req.method !== 'GET' && req.method !== 'HEAD';
+        if (mutating || String(req.path || '').endsWith('/enable')) {
+            return res.status(410).json({
+                success: false,
+                error: `Plugin ${normalizedId} has been retired`,
+                code: 'PLUGIN_RETIRED'
+            });
+        }
+        return res.status(404).json({ success: false, error: 'Plugin not found' });
+    });
+    app.use('/api/plugin-store/:sourceId/:pluginId', (req, res, next) => {
+        const pluginId = req.params.pluginId;
+        if (!isRetiredPluginId(pluginId)) return next();
+        return res.status(410).json({
+            success: false,
+            error: `Plugin ${String(pluginId || '').toLowerCase()} has been retired`,
+            code: 'PLUGIN_RETIRED'
+        });
+    });
     const env = options.env || process.env;
     const pluginStore = options.pluginStore || new PluginStore(pluginLoader, { logger });
     const profileId = options.profileId || 'default';

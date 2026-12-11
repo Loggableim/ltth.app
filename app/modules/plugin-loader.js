@@ -30,6 +30,11 @@ const {
     valuesEqual
 } = require('./plugin-identity-sync');
 const { createPluginReleasePolicy } = require('./plugin-release-policy');
+const {
+    assertPluginNotRetired,
+    isRetiredPluginId,
+    isRetiredPluginManifest
+} = require('./plugin-retirement');
 
 function parseJsonText(text) {
     const value = String(text || '');
@@ -1282,9 +1287,14 @@ class PluginLoader extends EventEmitter {
         return changed;
     }
 
+    isBlockedPluginId(pluginId) {
+        const canonicalId = canonicalizePluginId(pluginId);
+        return isRetiredPluginId(pluginId) || isRetiredPluginId(canonicalId) || this.releasePolicy.isClosedBetaId(canonicalId);
+    }
+
     isPluginEnabledFromDisk(pluginId) {
         try {
-            if (this.releasePolicy.isClosedBetaId(pluginId)) return false;
+            if (this.isBlockedPluginId(pluginId)) return false;
             const installed = this.resolvePluginInstallation(pluginId);
             if (!installed) return false;
             const manifest = installed.manifest;
@@ -1304,9 +1314,10 @@ class PluginLoader extends EventEmitter {
 
     resolvePluginInstallation(pluginId) {
         const canonicalId = canonicalizePluginId(pluginId);
-        if (this.releasePolicy.isClosedBetaId(canonicalId)) return null;
+        if (this.isBlockedPluginId(canonicalId)) return null;
         const loaded = this.plugins.get(canonicalId);
         if (loaded) {
+            if (isRetiredPluginManifest(loaded.runtimeManifest || loaded.manifest)) return null;
             return {
                 canonicalId,
                 directoryName: loaded.directoryName,
@@ -1315,7 +1326,10 @@ class PluginLoader extends EventEmitter {
                 manifest: loaded.runtimeManifest || loaded.manifest
             };
         }
-        return resolveInstalledPluginDirectory(this.pluginsDir, canonicalId);
+        const installed = resolveInstalledPluginDirectory(this.pluginsDir, canonicalId);
+        if (!installed) return null;
+        if (isRetiredPluginManifest(installed.manifest)) return null;
+        return installed;
     }
 
     getSupersedingPluginId(pluginId) {
@@ -1409,7 +1423,7 @@ class PluginLoader extends EventEmitter {
                     throw new Error('Missing required manifest fields');
                 }
                 const canonicalId = canonicalizePluginId(runtimeManifest.id);
-                if (this.releasePolicy.isClosedBetaId(runtimeManifest.id)) continue;
+                if (this.isBlockedPluginId(runtimeManifest.id) || isRetiredPluginManifest(runtimeManifest)) continue;
                 const identity = getPluginIdentity(canonicalId);
                 candidates.push({
                     canonicalId,
@@ -1451,7 +1465,7 @@ class PluginLoader extends EventEmitter {
         const staleIds = Object.keys(this.state).filter(pluginId => {
             if (pluginId === STATE_SYNC_METADATA_KEY) return false;
             if (PRESERVED_REMOVED_PLUGIN_STATE_IDS.has(pluginId)) return false;
-            if (this.releasePolicy.isClosedBetaId(pluginId)) return false;
+            if (this.isBlockedPluginId(pluginId)) return false;
             if (getPluginIdentity(pluginId)) return false;
             return !installedPluginIds.has(pluginId);
         });
@@ -1595,6 +1609,7 @@ class PluginLoader extends EventEmitter {
             }
 
             runtimeManifest = inventoryItem?.runtimeManifest || parseJsonText(fs.readFileSync(manifestPath, 'utf8'));
+            if (isRetiredPluginManifest(runtimeManifest)) return null;
             this.releasePolicy.assertAllowed(runtimeManifest.id);
             const canonicalId = canonicalizePluginId(runtimeManifest.id);
             manifest = { ...runtimeManifest, id: canonicalId };
@@ -1805,6 +1820,7 @@ class PluginLoader extends EventEmitter {
      */
     async enablePlugin(pluginId) {
         pluginId = canonicalizePluginId(pluginId);
+        assertPluginNotRetired(pluginId);
         this.releasePolicy.assertAllowed(pluginId);
         const installedOnDisk = resolveInstalledPluginDirectory(this.pluginsDir, pluginId);
         if (!installedOnDisk) {
@@ -1938,6 +1954,7 @@ class PluginLoader extends EventEmitter {
      * Lädt ein Plugin neu
      */
     async disablePlugin(pluginId) {
+        assertPluginNotRetired(pluginId);
         const safePluginId = assertPluginId(canonicalizePluginId(pluginId));
         const originalState = this.state[safePluginId] ? { ...this.state[safePluginId] } : null;
         const wasLoaded = this.plugins.has(safePluginId);
@@ -2009,6 +2026,7 @@ class PluginLoader extends EventEmitter {
      * Löscht ein Plugin
      */
     async reloadPlugin(pluginId) {
+        assertPluginNotRetired(pluginId);
         const safePluginId = assertPluginId(canonicalizePluginId(pluginId));
         const originalState = this.state[safePluginId] ? { ...this.state[safePluginId] } : null;
         const installed = this.resolvePluginInstallation(safePluginId);
@@ -2036,6 +2054,7 @@ class PluginLoader extends EventEmitter {
     }
 
     async deletePlugin(pluginId) {
+        assertPluginNotRetired(pluginId);
         try {
             const safePluginId = assertPluginId(canonicalizePluginId(pluginId));
             const installed = this.resolvePluginInstallation(safePluginId);
@@ -2202,7 +2221,7 @@ class PluginLoader extends EventEmitter {
      */
     getPlugin(pluginId) {
         const canonicalId = canonicalizePluginId(pluginId);
-        if (this.releasePolicy.isClosedBetaId(canonicalId)) return null;
+        if (this.isBlockedPluginId(canonicalId)) return null;
         return this.plugins.get(canonicalId) || this.plugins.get(this.getSupersedingPluginId(canonicalId) || '');
     }
 
@@ -2211,7 +2230,7 @@ class PluginLoader extends EventEmitter {
      */
     getPluginInstance(pluginId) {
         const canonicalId = canonicalizePluginId(pluginId);
-        if (this.releasePolicy.isClosedBetaId(canonicalId)) return null;
+        if (this.isBlockedPluginId(canonicalId)) return null;
         const plugin = this.plugins.get(canonicalId) || this.plugins.get(this.getSupersedingPluginId(canonicalId) || '');
         return plugin ? plugin.instance : null;
     }
@@ -2221,7 +2240,7 @@ class PluginLoader extends EventEmitter {
      */
     isPluginEnabled(pluginId) {
         const canonicalId = canonicalizePluginId(pluginId);
-        if (this.releasePolicy.isClosedBetaId(canonicalId)) return false;
+        if (this.isBlockedPluginId(canonicalId)) return false;
         const state = this.state[canonicalId] || getIdentityCandidateIds(canonicalId)
             .map(candidateId => this.state[candidateId])
             .find(Boolean);
