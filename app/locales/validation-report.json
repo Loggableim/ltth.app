@@ -9,12 +9,12 @@
     {
       "label": "app",
       "directory": "app/locales",
-      "keys": 1383
+      "keys": 1398
     },
     {
       "label": "website",
       "directory": "locales",
-      "keys": 3083
+      "keys": 3086
     },
     {
       "label": "docs:app/wiki",
@@ -43,7 +43,7 @@
     {
       "label": "plugin:advanced-timer",
       "directory": "app/plugins/advanced-timer/locales",
-      "keys": 281
+      "keys": 300
     },
     {
       "label": "plugin:animazingpal",
@@ -54,11 +54,6 @@
       "label": "plugin:api-bridge",
       "directory": "app/plugins/api-bridge/locales",
       "keys": 27
-    },
-    {
-      "label": "plugin:chatango",
-      "directory": "app/plugins/chatango/locales",
-      "keys": 66
     },
     {
       "label": "plugin:clarityhud",
@@ -73,7 +68,7 @@
     {
       "label": "plugin:config-import",
       "directory": "app/plugins/config-import/locales",
-      "keys": 199
+      "keys": 216
     },
     {
       "label": "plugin:emoji-rain",
@@ -98,7 +93,7 @@
     {
       "label": "plugin:gcce",
       "directory": "app/plugins/gcce/locales",
-      "keys": 373
+      "keys": 375
     },
     {
       "label": "plugin:gift-catalog",
@@ -108,7 +103,7 @@
     {
       "label": "plugin:goals",
       "directory": "app/plugins/goals/locales",
-      "keys": 183
+      "keys": 189
     },
     {
       "label": "plugin:interactive-story",
@@ -118,7 +113,7 @@
     {
       "label": "plugin:milestone-leaderboard",
       "directory": "app/plugins/milestone-leaderboard/locales",
-      "keys": 1016
+      "keys": 1018
     },
     {
       "label": "plugin:minecraft-connect",
@@ -148,17 +143,22 @@
     {
       "label": "plugin:quiz-show",
       "directory": "app/plugins/quiz-show/locales",
-      "keys": 708
+      "keys": 711
     },
     {
       "label": "plugin:schnorrbecher",
       "directory": "app/plugins/schnorrbecher/locales",
-      "keys": 1
+      "keys": 26
+    },
+    {
+      "label": "plugin:sidekick",
+      "directory": "app/plugins/sidekick/locales",
+      "keys": 192
     },
     {
       "label": "plugin:soundboard",
       "directory": "app/plugins/soundboard/locales",
-      "keys": 201
+      "keys": 208
     },
     {
       "label": "plugin:spotlight",
@@ -173,12 +173,12 @@
     {
       "label": "plugin:stt-ticker",
       "directory": "app/plugins/stt-ticker/locales",
-      "keys": 251
+      "keys": 252
     },
     {
       "label": "plugin:talking-heads",
       "directory": "app/plugins/talking-heads/locales",
-      "keys": 144
+      "keys": 185
     },
     {
       "label": "plugin:thermal-printer",

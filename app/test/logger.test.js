@@ -114,7 +114,7 @@ describe('logger module', () => {
 
   test('opens the file transports and exception handlers outside tests', () => {
     expect(describeLoggerInProcess(path.join(tempDir, 'runtime-logs'))).toEqual({
-      transports: ['console', 'dailyRotateFile', 'dailyRotateFile', 'File', 'File'],
+      transports: ['console', 'dailyRotateFile', 'dailyRotateFile', 'ExceptionStream', 'RejectionStream'],
       exceptionHandlers: 1,
       rejectionHandlers: 1
     });

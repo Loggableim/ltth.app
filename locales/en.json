@@ -1068,6 +1068,10 @@
       "download": "Download Now",
       "learnMore": "Learn More",
       "viewAll": "View All Features"
+    },
+    "closedBeta": {
+      "overviewUrl": "/features/",
+      "overviewLink": "Back to the feature overview"
     }
   },
   "support": {
@@ -1216,12 +1220,6 @@
       "mascotAlt": "PupCid mascot winking",
       "flowAlt": "LTTH flow editor",
       "overlayAlt": "LTTH overlay configuration"
-    },
-    "closedBeta": {
-      "eyebrow": "CLOSED BETA · COMING SOON",
-      "title": "11 apps in closed beta",
-      "description": "These apps are still being developed for local builds. They are not available for public download.",
-      "listLabel": "Apps in closed beta"
     }
   },
   "webgpuLanding.eyebrow": "OBS + WebGPU",
@@ -2709,7 +2707,9 @@
           "051": "Verbesserte Zahlen-Formatierung",
           "052": "Overlays aktivieren",
           "053": "Mach deinen Stream visuell unwiderstehlich – kostenlos und einfach.",
-          "054": "? Alle Features"
+          "054": "? Alle Features",
+          "055": "Closed Beta - Coming Soon",
+          "056": "Closed Beta - Coming Soon"
         }
       },
       "plugin-advanced-timer": {
