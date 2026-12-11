@@ -128,11 +128,14 @@ function canonicalSourceBytes(relativeFile, bytes) {
 
 async function assertPackagedFilesMatchGitSource(packagePath, source, relativeFiles) {
   const packagedFiles = await readAllZipFiles(packagePath);
-  const specs = relativeFiles.map((relativeFile) => (
-    source.sourceTree
-      ? `${source.sourceTree}:${relativeFile}`
-      : `:${path.posix.join(source.sourcePath, relativeFile)}`
-  ));
+  const specs = relativeFiles.map((relativeFile) => {
+    if (source.sourceTree) {
+      // sourceTree is either a bare tree SHA or `<commit>:<plugin path>`.
+      const separator = source.sourceTree.includes(':') ? '/' : ':';
+      return `${source.sourceTree}${separator}${relativeFile}`;
+    }
+    return `:${path.posix.join(source.sourcePath, relativeFile)}`;
+  });
   const batch = childProcess.execFileSync('git', ['cat-file', '--batch'], {
     cwd: repoRoot,
     input: `${specs.join('\n')}\n`,
