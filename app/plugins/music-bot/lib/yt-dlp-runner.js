@@ -28,6 +28,8 @@ class YtDlpRunner {
     this.spawnImpl = options.spawnImpl || childProcess.spawn;
     this.taskkillImpl = options.taskkillImpl || childProcess.spawn;
     this.processKill = options.processKill || process.kill.bind(process);
+    this.hasCustomSpawn = Boolean(options.spawnImpl);
+    this.hasCustomProcessKill = Boolean(options.processKill);
     this.platform = options.platform || process.platform;
     this.logger = options.logger || null;
     this.queue = [];
@@ -236,7 +238,16 @@ class YtDlpRunner {
     }
 
     if (this.platform !== 'win32') {
-      const processGroupId = -Math.abs(Number(child.pid));
+      const numericPid = Number(child.pid);
+      // A mocked or reused process must never escalate to a real kernel kill:
+      // `kill(-1, 'SIGKILL')` terminates every process of the current user,
+      // which is exactly what killed the GitHub Actions runner.
+      const unsafePid = !Number.isInteger(numericPid) || numericPid <= 1 || numericPid === process.pid;
+      if (unsafePid || (this.hasCustomSpawn && !this.hasCustomProcessKill)) {
+        try { child.kill('SIGKILL'); } catch (_error) { /* already gone */ }
+        return;
+      }
+      const processGroupId = -Math.abs(numericPid);
       try {
         this.processKill(processGroupId, 'SIGTERM');
       } catch (error) {
